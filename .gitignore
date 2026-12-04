@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter / Colab
+.ipynb_checkpoints/
+
+# Experiment tracking / outputs
+wandb/
+*.tmp.jpg
+
+# Local agent tooling
+.agents/
+.gemini/
