@@ -10,6 +10,8 @@ venv/
 
 # Experiment tracking / outputs
 wandb/
+outputs/
+*.pt
 *.tmp.jpg
 
 # Local agent tooling
