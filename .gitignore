@@ -17,3 +17,7 @@ outputs/
 # Local agent tooling
 .agents/
 .gemini/
+
+
+# MacOS
+.DS_Store
