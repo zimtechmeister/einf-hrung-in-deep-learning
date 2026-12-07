@@ -1,0 +1,62 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[left=1.3cm, right=1.3cm, top=1.05cm, bottom=1.05cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+\definecolor{accent}{HTML}{1F4E79}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+\renewcommand{\baselinestretch}{1.00}
+
+\newcommand{\secHeading}[1]{\vspace{2pt}\textbf{\color{accent}#1}\par\vspace{-1pt}}
+
+\begin{document}
+
+{\centering
+  {\Large\bfseries Assignment 3: CNN Implementation \& Evaluation}\\[3pt]
+  Valentin Haub \& Tim Zechmeister \;\textbar\; W\&B: \texttt{eidl-thm/assignment2} (Run 5)\par
+}
+\vspace{4pt}
+\noindent{\color{accent}\rule{\linewidth}{0.7pt}}
+\vspace{4pt}
+
+\secHeading{1. Datensatz \& abweichendes Preprocessing}
+Der Datensatz umfasst 2.433 RGB-Bilder in fünf Klassen (\textit{long-sleeves, pants, shorts, socks, t-shirts}). Um Data Leakage durch Mehrfachfotos derselben Kleidungsstücke auszuschließen, wurde objektgruppiert gesplittet: 1.933 Train (79,4\,\%), 250 Val (50/Klasse) und 250 Test (50/Klasse). Abweichend vom Basis-Code erhält \texttt{SquarePad} (graues Padding auf 224$\times$224) die Seitenverhältnisse; Mean $[0.5225, 0.4824, 0.4619]$ und Std $[0.2389, 0.2275, 0.2261]$ wurden leak-frei auf \textit{train} berechnet. Augmentations: HorizontalFlip, RandomAffine ($\pm 18^\circ$, Shift 8\,\%, Scale 0.88--1.08), ColorJitter, RandomErasing und Mixup.
+
+\secHeading{2. CNN-Architektur \& Hyperparameter}
+Das 5-stufige \texttt{ClothingResSENet} (776.639 / 800.000 Parameter; Kanäle 24$\to$48$\to$80$\to$128$\to$136) nutzt je Block zwei 3$\times$3-Convs mit BatchNorm, SiLU, 1$\times$1-Shortcut, Squeeze-and-Excitation und MaxPool. \texttt{dilation=2} in Stage 4/5 erweitert das rezeptive Feld parameterfrei für Silhouetten und Ärmellängen; Avg+Max-Pooling (272) speist den Classifier (272$\to$96$\to$5, Dropout 0.35/0.25). Training: AdamW ($\mathrm{lr}_{\max}=1.5\cdot10^{-3}$, $\mathrm{wd}=0.04$), OneCycleLR (180 Epochen, Batch 32), Label Smoothing (0.08) und Model-EMA (0.992); Best-Val-Checkpoint gegen Overfitting.
+
+\secHeading{3. Ablation (leak-frei) \& finale Test-Evaluation}
+{\centering
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Experiment} (Val/Test: je 250) & \textbf{Val Loss} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Macro-F1} \\
+\midrule
+\textbf{Run 5: Dilated ResSENet + EMA} & \textbf{0.6532} & \textbf{84.40\,\%} & \textbf{91.20\,\%} & \textbf{91.22\,\%} \\
+Run 6: + CutMix, Gray, \texttt{dil=1} & 0.7335 & 82.80\,\% & -- & -- \\
+Run 7: Run 5 + 2$\times$2 SPP & 0.7847 & 79.60\,\% & -- & -- \\
+\bottomrule
+\end{tabular}\par
+}
+\vspace{3pt}
+CutMix (Run 6) zerstört Silhouetten (Underfitting); 2$\times$2-SPP (Run 7) mindert Translationsinvarianz. \textit{Test-F1 je Klasse (228/250 korrekt, Test Loss 0.3342):} pants 0.94 (49/50), long-sleeves 0.93 (45/50), shorts 0.91 (42/50, 100\,\% Prec.), socks 0.89 (44/50), t-shirts 0.89 (48/50).
+
+\secHeading{4. Trainingskurven, Confusion Matrix \& Fehleranalyse}
+{\centering
+  \includegraphics[height=3.25cm]{figures/run5_loss.png}\hspace{0.5cm}%
+  \includegraphics[height=3.25cm]{figures/run5_accuracy.png}\\[6pt]
+  \includegraphics[height=4.4cm]{figures/final_test_confusion_matrix.png}\hspace{0.5cm}%
+  \includegraphics[height=4.4cm]{figures/final_test_misclassified.png}\par
+}
+\vspace{3pt}
+Die 22 Testfehler sind nachvollziehbare Grenzfälle: eingeklappte Ärmel (\textit{long-sleeves} $\to$ \textit{t-shirts}, 4$\times$), gefaltete oder zerknüllte \textit{shorts} ($\to$ \textit{t-shirts} 4$\times$, \textit{socks} 3$\times$) sowie eine Leopardenhose (Out-of-Distribution $\to$ \textit{socks}, 52\,\%). Moderate Fehlerkonfidenzen (41--61\,\%) zeigen eine gute Kalibrierung.
+
+\end{document}
