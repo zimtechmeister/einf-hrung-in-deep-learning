@@ -11,10 +11,12 @@ from typing import Any
 MAX_PARAMETERS = 800_000
 
 # Mandatory Weights & Biases settings (from assignemnt2.pdf)
+# Push final runs to both projects since the lecturer mentioned both names.
 WANDB_ENTITY = "eidl-thm"
-WANDB_PROJECT = "Haub_Zechmeister_Block1"
-GROUP_NAME1 = "tim_zechmeister"
-GROUP_NAME2 = "valentin_haub"
+WANDB_PROJECT = "assignment2"
+WANDB_PROJECTS = ("assignment2", "Haub_Zechmeister_Block1")
+GROUP_NAME1 = "Haub"
+GROUP_NAME2 = "Zechmeister"
 
 # Canonical class display names keyed by folder name
 CLASS_DISPLAY_NAMES = {

@@ -4,7 +4,7 @@
 \usepackage[ngerman]{babel}
 \usepackage{lmodern}
 \usepackage{microtype}
-\usepackage[left=1.3cm, right=1.3cm, top=1.05cm, bottom=1.05cm]{geometry}
+\usepackage[left=1.25cm, right=1.25cm, top=0.95cm, bottom=0.95cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{xcolor}
@@ -12,51 +12,53 @@
 \definecolor{accent}{HTML}{1F4E79}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{3.5pt}
-\renewcommand{\baselinestretch}{1.00}
+\setlength{\parskip}{3pt}
+\renewcommand{\baselinestretch}{0.99}
 
-\newcommand{\secHeading}[1]{\vspace{2pt}\textbf{\color{accent}#1}\par\vspace{-1pt}}
+\newcommand{\secHeading}[1]{\vspace{2pt}\textbf{\color{accent}#1}\par\vspace{-1.5pt}}
 
 \begin{document}
 
 {\centering
-  {\Large\bfseries Assignment 3: CNN Implementation \& Evaluation}\\[3pt]
-  Valentin Haub \& Tim Zechmeister \;\textbar\; W\&B: \texttt{eidl-thm/assignment2} (Run 5)\par
+  {\Large\bfseries Assignment 2: CNN Implementation \& Evaluation}\\[2pt]
+  Valentin Haub \& Tim Zechmeister \;|\; W\&B: \texttt{eidl-thm/assignment2} \& \texttt{Haub\_Zechmeister\_Block1}\par
 }
-\vspace{4pt}
+\vspace{3pt}
 \noindent{\color{accent}\rule{\linewidth}{0.7pt}}
-\vspace{4pt}
+\vspace{3pt}
 
 \secHeading{1. Datensatz \& abweichendes Preprocessing}
-Der Datensatz umfasst 2.433 RGB-Bilder in fünf Klassen (\textit{long-sleeves, pants, shorts, socks, t-shirts}). Um Data Leakage durch Mehrfachfotos derselben Kleidungsstücke auszuschließen, wurde objektgruppiert gesplittet: 1.933 Train (79,4\,\%), 250 Val (50/Klasse) und 250 Test (50/Klasse). Abweichend vom Basis-Code erhält \texttt{SquarePad} (graues Padding auf 224$\times$224) die Seitenverhältnisse; Mean $[0.5225, 0.4824, 0.4619]$ und Std $[0.2389, 0.2275, 0.2261]$ wurden leak-frei auf \textit{train} berechnet. Augmentations: HorizontalFlip, RandomAffine ($\pm 18^\circ$, Shift 8\,\%, Scale 0.88--1.08), ColorJitter, RandomErasing und Mixup.
+Der Datensatz umfasst 2.433 RGB-Bilder in f\"unf Klassen (\textit{long-sleeves, pants, shorts, socks, t-shirts}). Gegen Data Leakage durch Mehrfachfotos desselben Kleidungsst\"ucks wurde objektgruppiert gesplittet: 1.933 Train (79,4\,\%), 250 Val und 250 Test (je 50/Klasse). Abweichend vom Basis-Code erh\"alt \texttt{SquarePad} (graues Padding auf 224$\times$224) die Seitenverh\"altnisse; Mean $[0.5225, 0.4824, 0.4619]$ und Std $[0.2389, 0.2275, 0.2261]$ stammen strikt aus \textit{train}. Augmentations: HorizontalFlip, RandomAffine ($\pm 20^\circ$, Shift 10\,\%, Scale 0.85--1.10), ColorJitter, RandomErasing ($p{=}0.30$) und Mixup ($\alpha{=}0.25, p{=}0.5$).
 
 \secHeading{2. CNN-Architektur \& Hyperparameter}
-Das 5-stufige \texttt{ClothingResSENet} (776.639 / 800.000 Parameter; Kanäle 24$\to$48$\to$80$\to$128$\to$136) nutzt je Block zwei 3$\times$3-Convs mit BatchNorm, SiLU, 1$\times$1-Shortcut, Squeeze-and-Excitation und MaxPool. \texttt{dilation=2} in Stage 4/5 erweitert das rezeptive Feld parameterfrei für Silhouetten und Ärmellängen; Avg+Max-Pooling (272) speist den Classifier (272$\to$96$\to$5, Dropout 0.35/0.25). Training: AdamW ($\mathrm{lr}_{\max}=1.5\cdot10^{-3}$, $\mathrm{wd}=0.04$), OneCycleLR (180 Epochen, Batch 32), Label Smoothing (0.08) und Model-EMA (0.992); Best-Val-Checkpoint gegen Overfitting.
+Unser finales \texttt{FusedMBConvNet} (774.104 / 800.000 Parameter, from scratch) kombiniert zwei fr\"uhe \texttt{FusedResSE}-Stages (3$\times$3, Kan\"ale 24$\to$48) mit sieben 5$\times$5-Depthwise-\texttt{MBConv-SE}-Bl\"ocken (Kan\"ale 88$\to$144$\to$200, Expand 2.5--3, DropPath bis 0.15) f\"ur gro{\ss}e rezeptive Felder ohne Dilation-Artefakte; \texttt{Avg+Max}-Pooling (400-d) speist den Classifier (Dropout 0.35). Training: \textbf{SAM} ($\rho{=}0.05$) \"uber AdamW ($\mathrm{lr}_{\max}{=}2{\cdot}10^{-3}$, $\mathrm{wd}{=}0.04$), OneCycleLR (180 Epochen, Batch 32), Label Smoothing (0.08) und Model-EMA (0.992); finale Modellwahl strikt auf \textit{val} (Ep.~146).
 
-\secHeading{3. Ablation (leak-frei) \& finale Test-Evaluation}
+\secHeading{3. Leak-freie Ablation (\textit{val}) \& finale Test-Evaluation}
 {\centering
-\setlength{\tabcolsep}{7pt}
-\begin{tabular}{@{}lcccc@{}}
+\setlength{\tabcolsep}{5.5pt}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-\textbf{Experiment} (Val/Test: je 250) & \textbf{Val Loss} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Macro-F1} \\
+\textbf{Modell} (alle $\le 800\mathrm{k}$ Param.) & \textbf{Param.} & \textbf{Val Loss} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Macro-F1} \\
 \midrule
-\textbf{Run 5: Dilated ResSENet + EMA} & \textbf{0.6532} & \textbf{84.40\,\%} & \textbf{91.20\,\%} & \textbf{91.22\,\%} \\
-Run 6: + CutMix, Gray, \texttt{dil=1} & 0.7335 & 82.80\,\% & -- & -- \\
-Run 7: Run 5 + 2$\times$2 SPP & 0.7847 & 79.60\,\% & -- & -- \\
+ConvNeXtSEMicro (Stride-4 Stem) & 760,6k & 0.6088 & 78,80\,\% & -- & -- \\
+Run 5: Dilated ResSENet + EMA & 776,6k & 0.4962 & 84,00\,\% & 91,20\,\% & 91,22\,\% \\
+Ensemble2 (2$\times$ MBConv-Slim) & 740,9k & 0.4508 & 84,80\,\% & -- & -- \\
+FusedMBConvNet (AdamW + EMA) & 774,1k & 0.4555 & 87,60\,\% & -- & -- \\
+\textbf{FusedMBConvNet + SAM (Final)} & \textbf{774,1k} & \textbf{0.4596} & \textbf{87,60\,\%} & \textbf{92,00\,\%} & \textbf{91,93\,\%} \\
 \bottomrule
 \end{tabular}\par
 }
-\vspace{3pt}
-CutMix (Run 6) zerstört Silhouetten (Underfitting); 2$\times$2-SPP (Run 7) mindert Translationsinvarianz. \textit{Test-F1 je Klasse (228/250 korrekt, Test Loss 0.3342):} pants 0.94 (49/50), long-sleeves 0.93 (45/50), shorts 0.91 (42/50, 100\,\% Prec.), socks 0.89 (44/50), t-shirts 0.89 (48/50).
+\vspace{2pt}
+SAM liefert flachere Minima (Val-Loss 0.4408 vs.\ 0.4700 unter Flip-TTA) und senkt den \textit{test}-Loss um 18,9\,\% auf \textbf{0.2710} (gg\"u.\ Run~5: 0.3342). \textit{Test-F1 je Klasse (230/250 korrekt):} long-sleeves 0.942 (49/50), pants 0.935 (50/50), shorts 0.926 (44/50, 97,8\,\% Prec.), t-shirts 0.918 (45/50), socks 0.875 (42/50).
 
 \secHeading{4. Trainingskurven, Confusion Matrix \& Fehleranalyse}
 {\centering
-  \includegraphics[height=3.25cm]{figures/run5_loss.png}\hspace{0.5cm}%
-  \includegraphics[height=3.25cm]{figures/run5_accuracy.png}\\[6pt]
-  \includegraphics[height=4.4cm]{figures/final_test_confusion_matrix.png}\hspace{0.5cm}%
-  \includegraphics[height=4.4cm]{figures/final_test_misclassified.png}\par
+  \includegraphics[height=3.15cm]{figures/final_loss.png}\hspace{0.45cm}%
+  \includegraphics[height=3.15cm]{figures/final_accuracy.png}\\[4pt]
+  \includegraphics[height=4.35cm]{figures/final_test_confusion_matrix.png}\hspace{0.45cm}%
+  \includegraphics[height=4.35cm]{figures/final_test_misclassified.png}\par
 }
-\vspace{3pt}
-Die 22 Testfehler sind nachvollziehbare Grenzfälle: eingeklappte Ärmel (\textit{long-sleeves} $\to$ \textit{t-shirts}, 4$\times$), gefaltete oder zerknüllte \textit{shorts} ($\to$ \textit{t-shirts} 4$\times$, \textit{socks} 3$\times$) sowie eine Leopardenhose (Out-of-Distribution $\to$ \textit{socks}, 52\,\%). Moderate Fehlerkonfidenzen (41--61\,\%) zeigen eine gute Kalibrierung.
+\vspace{2pt}
+\textit{pants} (50/50) sind fehlerfrei und \textit{long-sleeves} (49/50) nahezu perfekt. Hauptfehlerquelle der 20 Testfehler sind \textit{socks} $\to$ \textit{pants} (6$\times$, 30\,\%): paarweise ausgelegte lange Socken bilden nach \texttt{SquarePad} eine hosen\"ahnliche Doppel-Silhouette. Weitere Grenzf\"alle betreffen gefaltete \textit{shorts} (je 2$\times$ \textit{t-shirts/socks}, je 1$\times$ \textit{long-sleeves/pants}) und \textit{t-shirts} (3$\times$ \textit{long-sleeves}, 2$\times$ \textit{socks}); der niedrige Test-Loss (0.2710) belegt solide Kalibrierung.
 
 \end{document}

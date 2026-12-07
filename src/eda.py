@@ -297,39 +297,45 @@ def run_eda(
 
     if use_wandb:
         import wandb
+        from src.config import WANDB_PROJECTS
 
         run_name = make_wandb_run_name(GROUP_NAME1, GROUP_NAME2, tag="eda")
-        with init_wandb_run(
-            enabled=True,
-            entity=WANDB_ENTITY,
-            project=WANDB_PROJECT,
-            run_name=run_name,
-            config={
-                "image_size": image_size,
-                "resize_mode": resize_mode,
-                "aug_strength": aug_strength,
-                "train_mean": list(mean),
-                "train_std": list(std),
-                "total_images": sum(grand),
-                "color_modes": stats["modes"],
-            },
-            job_type="eda",
-        ) as run:
-            run.log({
-                "eda/class_distribution": wandb.Image(str(class_dist_path)),
-                "eda/size_distributions": wandb.Image(str(size_dist_path)),
-                "eda/sample_grid": wandb.Image(str(sample_grid_path)),
-                "eda/augmented_grid": wandb.Image(str(aug_grid_path)),
-            })
+        for project in WANDB_PROJECTS:
+            with wandb.init(
+                entity=WANDB_ENTITY,
+                project=project,
+                name=run_name,
+                config={
+                    "image_size": image_size,
+                    "resize_mode": resize_mode,
+                    "aug_strength": aug_strength,
+                    "train_mean": list(mean),
+                    "train_std": list(std),
+                    "total_images": sum(grand),
+                    "color_modes": stats["modes"],
+                },
+                job_type="eda",
+                reinit="finish_previous",
+            ) as run:
+                run.log({
+                    "eda/class_distribution": wandb.Image(str(class_dist_path)),
+                    "eda/size_distributions": wandb.Image(str(size_dist_path)),
+                    "eda/sample_grid": wandb.Image(str(sample_grid_path)),
+                    "eda/augmented_grid": wandb.Image(str(aug_grid_path)),
+                })
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run Task 1 & 2 dataset EDA and save plots.")
     parser.add_argument("--data-dir", type=Path, default=Path("."))
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/eda"))
-    parser.add_argument("--image-size", type=int, default=192)
-    parser.add_argument("--resize-mode", choices=("pad", "crop"), default="pad")
-    parser.add_argument("--aug-strength", choices=("none", "standard", "strong"), default="standard")
+    parser.add_argument("--image-size", type=int, default=224)
+    parser.add_argument("--resize-mode", choices=("pad_gray", "pad", "crop"), default="pad_gray")
+    parser.add_argument(
+        "--aug-strength",
+        choices=("none", "standard", "strong", "valentin", "clothing_strong"),
+        default="clothing_strong",
+    )
     parser.add_argument("--no-wandb", action="store_true")
     return parser.parse_args()
 
